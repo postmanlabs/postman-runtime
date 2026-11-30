@@ -139,6 +139,31 @@ var _ = require('lodash'),
         });
     });
 
+    it('keeps disabled scope variables out of iteration data and variable resolution', function (done) {
+        runRows({
+            waves: [[{ index: 0, row: new VariableScope({ values: [
+                { key: 'enabled', value: false },
+                { key: 'hidden', value: 'disabled value', disabled: true }
+            ] }) }]],
+            script: `
+                console.log('row', pm.iterationData.toObject());
+                pm.test('disabled variables stay unavailable and enabled values are preserved', function () {
+                    pm.expect(pm.iterationData.has('hidden')).to.be.false;
+                    pm.expect(pm.iterationData.get('hidden')).to.be.undefined;
+                    pm.expect(pm.variables.get('hidden')).to.be.undefined;
+                    pm.expect(pm.iterationData.get('enabled')).to.equal(false);
+                    pm.expect(pm.variables.get('enabled')).to.equal(false);
+                });
+            `
+        }, function (err, spies) {
+            if (err) { return done(err); }
+
+            expect(rowsLogged(spies, 'row')).to.eql([{ enabled: false }]);
+            expectSuccessfulScripts(spies, 1);
+            done();
+        });
+    });
+
     it('refreshes the row every loop and clears it when the next start omits data', function (done) {
         runRows({
             waves: [
