@@ -217,6 +217,46 @@ var _ = require('lodash'),
         });
     });
 
+    it('preserves an empty row through nested requests when no iteration data is supplied', function (done) {
+        var spies = {};
+
+        _.forEach(_.keys(Runner.Run.triggers), function (name) {
+            spies[name] = sinon.spy();
+        });
+        new Runner({}).run(collection('await pm.execution.runRequest("nested-item");'), {
+            data: [],
+            iterationCount: 1,
+            script: {
+                requestResolver (id, context, callback) {
+                    callback(null, { item: {
+                        id: id,
+                        request: httpServer.url + '/row',
+                        event: [{ listen: 'test', script: { exec: `
+                            console.log('row', pm.iterationData.toObject());
+                            pm.test('nested request has an empty iteration row', function () {
+                                pm.expect(pm.iterationData.toObject()).to.deep.equal({});
+                            });
+                            ${id === 'nested-item' ? 'await pm.execution.runRequest("leaf-item");' : ''}
+                        ` } }]
+                    } });
+                }
+            }
+        }, function (err, run) {
+            if (err) { return done(err); }
+
+            spies.done = sinon.spy(function (err) {
+                run.host.dispose();
+                if (err) { return done(err); }
+
+                expect(rowsLogged(spies, 'row')).to.eql([{}, {}]);
+                expect(spies.request.callCount).to.equal(3);
+                expectSuccessfulScripts(spies, 2);
+                done();
+            });
+            run.start(spies);
+        });
+    });
+
     it('preserves dataset rows in runtime-managed parallel runs', function (done) {
         var spies = {};
 
