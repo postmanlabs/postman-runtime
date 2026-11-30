@@ -29,8 +29,11 @@ describe('custom parallel partition reuse', function () {
     });
 
     it('restores every variable scope and cookie jar when a partition is stopped', function () {
-        var previousVariables = partition.variables,
-            previousJar = partition.getCookieJar();
+        var previousVariables = partition.variables;
+
+        // Browsers do not allocate request cookie jars; a stand-in verifies
+        // that stopping drops the previous jar on both execution paths.
+        partition.cookieJar = {};
 
         Object.keys(previousVariables).forEach(function (scope) {
             previousVariables[scope].set('stale', 'previous');
@@ -45,7 +48,7 @@ describe('custom parallel partition reuse', function () {
             expect(partition.variables[scope].get('stale')).to.be.undefined;
         });
         expect(partition.variables._variables.get('baseline')).to.equal('initial');
-        expect(partition.getCookieJar()).to.not.equal(previousJar);
+        expect(partition.cookieJar).to.be.null;
     });
 
     it('tags a restarted execution with its new generation', function (done) {
