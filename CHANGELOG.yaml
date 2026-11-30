@@ -1,8 +1,8 @@
 unreleased:
   fixed bugs:
     - >-
-      Fixed reused custom parallel partitions inheriting variable mutations or
-      pending work from the previous execution of the same partition index
+      Fixed reused custom parallel partitions inheriting variable or request
+      mutations or pending work from the previous execution of the same partition index
 
 7.57.0:
   date: 2026-11-19

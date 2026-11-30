@@ -1,6 +1,7 @@
 var sinon = require('sinon').createSandbox(),
     expect = require('chai').expect,
     VariableScope = require('postman-collection').VariableScope,
+    Item = require('postman-collection').Item,
     PartitionManager = require('../../lib/runner/partition-manager'),
     parallel = require('../../lib/runner/extensions/parallel.command').process.parallel;
 
@@ -11,7 +12,7 @@ describe('custom parallel partition reuse', function () {
         run = {
             options: { customParallelIterations: true, iterationCount: 1 },
             state: {
-                items: [{}],
+                items: [new Item({ request: 'http://localhost/request' })],
                 data: [{}],
                 _variables: new VariableScope({ values: [{ key: 'baseline', value: 'initial' }] })
             },
