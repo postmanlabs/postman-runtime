@@ -1,4 +1,8 @@
 unreleased:
+  new features:
+    - >-
+      Exposed the iteration data passed to `startParallelIteration` through
+      `pm.iterationData` in each partition and its nested requests
   fixed bugs:
     - >-
       Fixed reused custom parallel partitions inheriting variable or request
