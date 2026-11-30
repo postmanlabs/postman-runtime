@@ -402,6 +402,57 @@ describe('PartitionManager', function () {
         });
     });
 
+    describe('custom parallel iteration counter', function () {
+        beforeEach(function () {
+            mockRunInstance.options.customParallelIterations = true;
+            mockRunInstance.options.iterationCount = 1;
+            partitionManager.createPartitions();
+            sinon.stub(partitionManager, '_processPartition').callsArgWith(1, null);
+        });
+
+        it('queues increasing logical iterations without changing the scheduling cursor', function () {
+            partitionManager.runSinglePartition(0, null, sinon.spy());
+            partitionManager.runSinglePartition(0, null, sinon.spy());
+            partitionManager.runSinglePartition(0, null, sinon.spy());
+
+            expect(mockRunInstance.queue.args.map(function (args) { return args[1].coords.iteration; }))
+                .to.eql([0, 1, 2]);
+            expect(partitionManager.partitions[0].cursor.iteration).to.equal(0);
+            expect(partitionManager.partitions[0].cursor.cycles).to.equal(1);
+        });
+
+        it('does not consume an iteration when a partition still has queued work', function () {
+            var partition = partitionManager.createSinglePartition(0);
+
+            sinon.stub(partition, 'hasInstructions').returns(true);
+            partitionManager.runSinglePartition(0, null, sinon.spy());
+
+            expect(partition.loopIteration).to.equal(0);
+            expect(mockRunInstance.queue.called).to.be.false;
+        });
+
+        it('restarts the counter after stop', function () {
+            partitionManager.runSinglePartition(0, null, sinon.spy());
+            partitionManager.runSinglePartition(0, null, sinon.spy());
+            partitionManager.stopSinglePartition(0, sinon.spy());
+            partitionManager.runSinglePartition(0, null, sinon.spy());
+
+            expect(mockRunInstance.queue.lastCall.args[1].coords.iteration).to.equal(0);
+        });
+
+        it('leaves runtime-managed partition counters unchanged', function () {
+            mockRunInstance.options.customParallelIterations = false;
+            partitionManager.createPartitions();
+
+            partitionManager.runSinglePartition(0, null, sinon.spy());
+            partitionManager.runSinglePartition(0, null, sinon.spy());
+
+            expect(mockRunInstance.queue.args.map(function (args) { return args[1].coords.iteration; }))
+                .to.eql([0, 0]);
+            expect(partitionManager.partitions[0].loopIteration).to.equal(0);
+        });
+    });
+
     describe('triggerStopAction', function () {
         beforeEach(function () {
             partitionManager.createPartitions(); // This copies options from runInstance
