@@ -184,6 +184,51 @@ describe('custom parallel partition reuse', function () {
         expect(done.calledOnce).to.be.true;
     });
 
+    describe('run-level controls after partition stop', function () {
+        ['stopped', 'reused'].forEach(function (state) {
+            ['abort', 'pause'].forEach(function (action) {
+                it('handles ' + action + ' for a ' + state + ' processor before dropping its work', function (done) {
+                    var userCallback = sinon.spy(function () {
+                        // Complete the pause instruction as a subsequent resume would.
+                        action === 'pause' && run.__resume();
+                    });
+
+                    run.partitionManager = manager;
+                    run.pool = { clear: sinon.spy() };
+                    run.triggers = sinon.spy();
+                    run.triggers.abort = sinon.spy();
+                    run.triggers.pause = sinon.spy();
+                    run.state.cursor = { current: sinon.stub().returns({}) };
+                    manager.stopSinglePartition(0);
+                    if (state === 'reused') {
+                        partition.stopped = false;
+                        partition.schedule('parallel', {
+                            coords: { ...partition.cursor.current(), partitionGeneration: partition.generation }
+                        });
+                    }
+
+                    sinon.spy(partition, 'nextInstruction');
+                    manager.priorityPartition.schedule(action, { summarise: true }, [userCallback]);
+                    manager._processPartition(partition, function (err) {
+                        if (err) { return done(err); }
+
+                        try {
+                            expect(userCallback.calledOnce).to.be.true;
+                            expect(run.triggers[action].calledOnce).to.be.true;
+                            expect(manager.priorityPartition.hasInstructions()).to.be.false;
+                            expect(partition.nextInstruction.called).to.be.false;
+                            if (state === 'reused' && action === 'pause') {
+                                expect(partition.hasInstructions()).to.be.true;
+                            }
+                            done();
+                        }
+                        catch (error) { done(error); }
+                    }, 0);
+                });
+            });
+        });
+    });
+
     describe('parallel command completion', function () {
         var context, payload;
 
