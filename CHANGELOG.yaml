@@ -7,6 +7,10 @@ unreleased:
     - >-
       Fixed reused custom parallel partitions inheriting variable or request
       mutations or pending work from the previous execution of the same partition index
+    - >-
+      Fixed `pm.info.iteration` staying at zero for host-started parallel
+      iterations; each partition now advances its own counter and resets it
+      when stopped
 
 7.57.0:
   date: 2026-11-19
