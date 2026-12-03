@@ -3,7 +3,8 @@ var _ = require('lodash'),
     expect = require('chai').expect,
     runtime = require('../../index'),
     zlib = require('zlib'),
-    sdk = require('postman-collection');
+    sdk = require('postman-collection'),
+    { KEEP_ALIVE_TIMEOUT } = require('../fixtures/servers/_servers');
 
 describe('Requester', function () {
     describe('Option Redirect', function () {
@@ -4393,6 +4394,7 @@ describe('Requester', function () {
                     done();
                 });
 
+                server.keepAliveTimeout = KEEP_ALIVE_TIMEOUT;
                 server.listen(0, 'localhost');
             });
 
