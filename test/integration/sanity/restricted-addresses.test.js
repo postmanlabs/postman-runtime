@@ -313,13 +313,16 @@ var expect = require('chai').expect;
         var testrun;
 
         before(function (done) {
-            var redirectServer = global.servers.http;
+            var redirectServer = new URL(global.servers.http);
+
+            // Restrict the redirect target, not a localhost DNS result for the initial request.
+            redirectServer.hostname = '127.0.0.1';
 
             this.run({
                 collection: {
                     item: [{
                         // server 301s to http://[::1]/ — the bracketed form bypassed the old net.isIP guard
-                        request: redirectServer + '/redirect-to?url=http%3A%2F%2F%5B%3A%3A1%5D%2F'
+                        request: redirectServer.origin + '/redirect-to?url=http://[::1]/'
                     }]
                 },
                 network: {
@@ -346,6 +349,7 @@ var expect = require('chai').expect;
 
             expect(error).to.have.property('message');
             expect(error.message).to.include('NETERR:');
+            expect(error.message).to.include('::1');
             expect(response).to.be.undefined;
         });
     });

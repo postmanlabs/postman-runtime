@@ -4379,6 +4379,8 @@ describe('Requester', function () {
                     cert: fs.readFileSync(path.join(__dirname, 'data', 'server-crt.pem'))
                 });
 
+                // Keep the serialized Keep-Alive header stable when Node changes its default timeout.
+                server.keepAliveTimeout = 5000;
                 server.on('request', function (req, res) {
                     res.statusCode = 200;
                     res.setHeader('Content-Type', 'text/plain');
