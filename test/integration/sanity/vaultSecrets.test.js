@@ -430,6 +430,55 @@ describe('vaultSecrets', function () {
             });
         });
 
+        describe('should resolve secrets referenced through a variable when the resolved host matches', function () {
+            var testrun;
+
+            before(function (done) {
+                this.run({
+                    environment: {
+                        values: [
+                            { key: 'base', value: global.servers.http },
+                            { key: 'token', value: '{{vault:token}}' }
+                        ]
+                    },
+                    vaultSecrets: {
+                        id: 'vault',
+                        prefix: 'vault:',
+                        values: [
+                            {
+                                key: 'vault:token',
+                                value: 'vault-secret-value',
+                                _domains: ['http://localhost']
+                            }
+                        ]
+                    },
+                    collection: {
+                        item: {
+                            request: {
+                                url: '{{base}}/query?token={{token}}',
+                                method: 'GET'
+                            }
+                        }
+                    }
+                }, function (err, results) {
+                    testrun = results;
+                    done(err);
+                });
+            });
+
+            it('should have completed the run', function () {
+                expect(testrun).to.be.ok;
+                expect(testrun.done.getCall(0).args[0]).to.be.null;
+            });
+
+            it('should be resolved in request URL', function () {
+                var url = testrun.request.getCall(0).args[3].url;
+
+                expect(url.getHost()).to.equal('localhost');
+                expect(url.toString()).to.include('token=vault-secret-value');
+            });
+        });
+
         describe('should correctly resolve secrets with * in domains', function () {
             var testrun;
 
