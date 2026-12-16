@@ -868,7 +868,8 @@ describe('vaultSecrets', function () {
                                     exec: `
                                         const restricted = await pm.vault.get('restricted');
                                         const open = await pm.vault.get('open');
-                                        console.log(restricted, open);
+                                        const missing = await pm.vault.get('missing');
+                                        console.log(restricted, open, missing);
                                     `
                                 }
                             }],
@@ -886,8 +887,12 @@ describe('vaultSecrets', function () {
                 expect(testrun.request.getCall(0).args[3].url.toString()).to.include('k=restricted-value');
             });
 
-            it('should hide only the restricted secret from the script', function () {
-                expect(testrun.console.getCall(0).args.slice(2)).to.deep.equal([undefined, 'open-value']);
+            it('should read the restricted secret in a script as a missing key', function () {
+                var [restricted, open, missing] = testrun.console.getCall(0).args.slice(2);
+
+                expect(restricted).to.not.equal('restricted-value');
+                expect(restricted).to.equal(missing);
+                expect(open).to.equal('open-value');
             });
         });
 

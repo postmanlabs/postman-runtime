@@ -977,7 +977,7 @@ describe('secret resolution', function () {
                     var allowed = urlString.indexOf(global.servers.http) === 0;
 
                     callback(null, secrets.map(function () {
-                        return { resolvedValue: allowed ? 'domain-secret-value' : undefined };
+                        return { resolvedValue: allowed ? 'domain-secret-value' : undefined, allowedInScript: false };
                     }));
                 }
             }, function (err, results) {
