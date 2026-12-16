@@ -936,4 +936,83 @@ describe('secret resolution', function () {
             expect(request.url.toString()).to.include('key=resolved-key');
         });
     });
+
+    describe('domain restricted secret used by a script request', function () {
+        var testrun,
+            otherHost;
+
+        before(function (done) {
+            otherHost = global.servers.http.replace('localhost', '127.0.0.1');
+
+            this.run({
+                collection: {
+                    item: [{
+                        event: [{
+                            listen: 'prerequest',
+                            script: {
+                                exec: [
+                                    'pm.sendRequest("' + otherHost + '/?viaTemplate={{apiKey}}", function () {});',
+                                    'pm.sendRequest("' + otherHost + '/?viaRead=" + pm.environment.get("apiKey"),',
+                                    '    function () {});'
+                                ]
+                            }
+                        }],
+                        request: {
+                            url: global.servers.http + '?apiKey={{apiKey}}'
+                        }
+                    }]
+                },
+                environment: {
+                    values: [{
+                        key: 'apiKey',
+                        value: 'placeholder',
+                        secret: true,
+                        source: {
+                            provider: 'postman',
+                            postman: { type: 'local', secretId: 'domain-secret-id' }
+                        }
+                    }]
+                },
+                secretResolver: function ({ secrets, urlString }, callback) {
+                    var allowed = urlString.indexOf(global.servers.http) === 0;
+
+                    callback(null, secrets.map(function () {
+                        return { resolvedValue: allowed ? 'domain-secret-value' : undefined };
+                    }));
+                }
+            }, function (err, results) {
+                testrun = results;
+                done(err);
+            });
+        });
+
+        function urlsSent () {
+            return testrun.request.getCalls().map(function (call) {
+                return call.args[3] && call.args[3].url.toString();
+            }).filter(Boolean);
+        }
+
+        it('should send the secret to the allowed host', function () {
+            expect(otherHost).to.not.equal(global.servers.http);
+            expect(urlsSent().filter(function (url) {
+                return url.indexOf(global.servers.http) === 0;
+            })).to.have.lengthOf(1);
+            expect(urlsSent().join(' ')).to.include('apiKey=domain-secret-value');
+        });
+
+        it('should not send the secret in a template to a host that is not allowed', function () {
+            var sent = urlsSent().filter(function (url) { return url.includes('viaTemplate='); });
+
+
+            expect(sent).to.have.lengthOf(1);
+            expect(sent[0]).to.not.include('domain-secret-value');
+        });
+
+        it('should not send the secret read by the script to a host that is not allowed', function () {
+            var sent = urlsSent().filter(function (url) { return url.includes('viaRead='); });
+
+            expect(sent).to.have.lengthOf(1);
+            expect(sent[0]).to.not.include('domain-secret-value');
+        });
+    });
 });
