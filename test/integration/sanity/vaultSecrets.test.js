@@ -379,6 +379,57 @@ describe('vaultSecrets', function () {
             });
         });
 
+        describe('should match domains against the fully resolved URL', function () {
+            var testrun;
+
+            before(function (done) {
+                var port = global.servers.http.split(':').pop();
+
+                this.run({
+                    environment: {
+                        values: [
+                            { key: 'hostPart', value: `80@localhost:${port}` },
+                            { key: 'token', value: '{{vault:token}}' }
+                        ]
+                    },
+                    vaultSecrets: {
+                        id: 'vault',
+                        prefix: 'vault:',
+                        values: [
+                            {
+                                key: 'vault:token',
+                                value: 'vault-secret-value',
+                                _domains: ['http://allowed.test']
+                            }
+                        ]
+                    },
+                    collection: {
+                        item: {
+                            request: {
+                                url: 'http://allowed.test:{{hostPart}}/query?token={{token}}',
+                                method: 'GET'
+                            }
+                        }
+                    }
+                }, function (err, results) {
+                    testrun = results;
+                    done(err);
+                });
+            });
+
+            it('should have completed the run', function () {
+                expect(testrun).to.be.ok;
+                expect(testrun.done.getCall(0).args[0]).to.be.null;
+            });
+
+            it('should not resolve secrets when the resolved host does not match', function () {
+                var url = testrun.request.getCall(0).args[3].url;
+
+                expect(url.getHost()).to.equal('localhost');
+                expect(url.toString()).to.not.include('vault-secret-value');
+            });
+        });
+
         describe('should correctly resolve secrets with * in domains', function () {
             var testrun;
 
