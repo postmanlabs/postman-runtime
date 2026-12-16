@@ -379,6 +379,208 @@ describe('vaultSecrets', function () {
             });
         });
 
+        describe('should match domains against the fully resolved URL', function () {
+            var testrun;
+
+            before(function (done) {
+                var port = global.servers.http.split(':').pop();
+
+                this.run({
+                    environment: {
+                        values: [
+                            { key: 'hostPart', value: `80@localhost:${port}` },
+                            { key: 'token', value: '{{vault:token}}' }
+                        ]
+                    },
+                    vaultSecrets: {
+                        id: 'vault',
+                        prefix: 'vault:',
+                        values: [
+                            {
+                                key: 'vault:token',
+                                value: 'vault-secret-value',
+                                _domains: ['http://allowed.test']
+                            }
+                        ]
+                    },
+                    collection: {
+                        item: {
+                            request: {
+                                url: 'http://allowed.test:{{hostPart}}/query?token={{token}}',
+                                method: 'GET'
+                            }
+                        }
+                    }
+                }, function (err, results) {
+                    testrun = results;
+                    done(err);
+                });
+            });
+
+            it('should have completed the run', function () {
+                expect(testrun).to.be.ok;
+                expect(testrun.done.getCall(0).args[0]).to.be.null;
+            });
+
+            it('should not resolve secrets when the resolved host does not match', function () {
+                var url = testrun.request.getCall(0).args[3].url;
+
+                expect(url.getHost()).to.equal('localhost');
+                expect(url.toString()).to.not.include('vault-secret-value');
+            });
+        });
+
+        describe('should resolve secrets referenced through a variable when the resolved host matches', function () {
+            var testrun;
+
+            before(function (done) {
+                this.run({
+                    environment: {
+                        values: [
+                            { key: 'base', value: global.servers.http },
+                            { key: 'token', value: '{{vault:token}}' }
+                        ]
+                    },
+                    vaultSecrets: {
+                        id: 'vault',
+                        prefix: 'vault:',
+                        values: [
+                            {
+                                key: 'vault:token',
+                                value: 'vault-secret-value',
+                                _domains: ['http://localhost']
+                            }
+                        ]
+                    },
+                    collection: {
+                        item: {
+                            request: {
+                                url: '{{base}}/query?token={{token}}',
+                                method: 'GET'
+                            }
+                        }
+                    }
+                }, function (err, results) {
+                    testrun = results;
+                    done(err);
+                });
+            });
+
+            it('should have completed the run', function () {
+                expect(testrun).to.be.ok;
+                expect(testrun.done.getCall(0).args[0]).to.be.null;
+            });
+
+            it('should be resolved in request URL', function () {
+                var url = testrun.request.getCall(0).args[3].url;
+
+                expect(url.getHost()).to.equal('localhost');
+                expect(url.toString()).to.include('token=vault-secret-value');
+            });
+        });
+
+        describe('should resolve variables nested in a secret value when the resolved host matches', function () {
+            var testrun;
+
+            before(function (done) {
+                this.run({
+                    environment: {
+                        values: [
+                            { key: 'suffix', value: 'x' }
+                        ]
+                    },
+                    vaultSecrets: {
+                        id: 'vault',
+                        prefix: 'vault:',
+                        values: [
+                            {
+                                key: 'vault:nested',
+                                value: 'S2-{{suffix}}',
+                                _domains: ['http://localhost']
+                            }
+                        ]
+                    },
+                    collection: {
+                        item: {
+                            request: {
+                                url: `${global.servers.http}/query?k={{vault:nested}}`,
+                                method: 'GET'
+                            }
+                        }
+                    }
+                }, function (err, results) {
+                    testrun = results;
+                    done(err);
+                });
+            });
+
+            it('should have completed the run', function () {
+                expect(testrun).to.be.ok;
+                expect(testrun.done.getCall(0).args[0]).to.be.null;
+            });
+
+            it('should be resolved in request URL', function () {
+                var url = testrun.request.getCall(0).args[3].url;
+
+                expect(url.getHost()).to.equal('localhost');
+                expect(url.toString()).to.include('k=S2-x');
+            });
+        });
+
+        describe('should not let variables nested in a secret value change the host', function () {
+            var testrun;
+
+            before(function (done) {
+                var port = global.servers.http.split(':').pop();
+
+                this.run({
+                    environment: {
+                        values: [
+                            { key: 'hostPart', value: `80@localhost:${port}` }
+                        ]
+                    },
+                    vaultSecrets: {
+                        id: 'vault',
+                        prefix: 'vault:',
+                        values: [
+                            {
+                                key: 'vault:port',
+                                value: '{{hostPart}}',
+                                _domains: ['http://allowed.test']
+                            },
+                            {
+                                key: 'vault:token',
+                                value: 'vault-secret-value',
+                                _domains: ['http://allowed.test']
+                            }
+                        ]
+                    },
+                    collection: {
+                        item: {
+                            request: {
+                                url: 'http://allowed.test:{{vault:port}}/query?token={{vault:token}}',
+                                method: 'GET'
+                            }
+                        }
+                    }
+                }, function (err, results) {
+                    testrun = results;
+                    done(err);
+                });
+            });
+
+            it('should have completed the run', function () {
+                expect(testrun).to.be.ok;
+                expect(testrun.done.getCall(0).args[0]).to.be.null;
+            });
+
+            it('should not send secrets to the host from the nested variable', function () {
+                var url = testrun.request.getCall(0).args[3].url;
+
+                expect(url.getHost()).to.not.equal('localhost');
+            });
+        });
+
         describe('should correctly resolve secrets with * in domains', function () {
             var testrun;
 
