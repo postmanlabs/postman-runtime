@@ -839,6 +839,58 @@ describe('vaultSecrets', function () {
             });
         });
 
+        describe('should not give domain restricted vault secrets to scripts', function () {
+            var testrun;
+
+            before(function (done) {
+                this.run({
+                    vaultSecrets: {
+                        id: 'vault',
+                        prefix: 'vault:',
+                        _allowScriptAccess: function () { return true; },
+                        values: [
+                            {
+                                key: 'vault:restricted',
+                                value: 'restricted-value',
+                                _domains: ['http://localhost']
+                            },
+                            {
+                                key: 'vault:open',
+                                value: 'open-value'
+                            }
+                        ]
+                    },
+                    collection: {
+                        item: {
+                            event: [{
+                                listen: 'prerequest',
+                                script: {
+                                    exec: `
+                                        const restricted = await pm.vault.get('restricted');
+                                        const open = await pm.vault.get('open');
+                                        console.log(restricted, open);
+                                    `
+                                }
+                            }],
+                            request: global.servers.http + '?k={{vault:restricted}}'
+                        }
+                    }
+                }, function (err, results) {
+                    testrun = results;
+                    done(err);
+                });
+            });
+
+            it('should still resolve the restricted secret in the request', function () {
+                expect(testrun.request.getCall(0).args[0]).to.be.null;
+                expect(testrun.request.getCall(0).args[3].url.toString()).to.include('k=restricted-value');
+            });
+
+            it('should hide only the restricted secret from the script', function () {
+                expect(testrun.console.getCall(0).args.slice(2)).to.deep.equal([undefined, 'open-value']);
+            });
+        });
+
         describe('should be able to set vault secrets using pm.vault.get', function () {
             var testrun;
 
